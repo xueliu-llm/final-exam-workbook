@@ -560,6 +560,98 @@
       padding: 4px 0 6px;
     }
     .stem-box p + p { margin-top: 8px; }
+    .stem-box ol { padding-left: 22px; }
+    .stem-box li + li { margin-top: 8px; }
+
+    /* ================= FULL-WAVE STACKED READER ================= */
+    .wave-header-card {
+      background: var(--paper-elevated);
+      border: 1px solid var(--rule);
+      border-top: 3px solid var(--ink);
+      padding: 26px 36px 24px;
+      margin-bottom: 24px;
+    }
+    .wave-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .wave-header-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+    .wave-jump-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule);
+    }
+    .jump-pill {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--ink);
+      padding: 4px 11px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-decoration: none;
+    }
+    .jump-pill:hover { border-color: var(--ink); color: var(--ink); background: #fff; }
+    .jump-pill.status-correct { border-left-color: var(--pine); }
+    .jump-pill.status-partial { border-left-color: var(--ochre); }
+    .jump-pill.status-wrong { border-left-color: var(--crimson); }
+    .jump-pill.status-blank { border-left-color: var(--slate); }
+
+    .wave-questions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .q-order-badge {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-right: 4px;
+    }
+    .wave-stat-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .wave-stat-pill {
+      padding: 1px 7px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink-secondary);
+    }
+    .wave-stat-pill.pine { color: var(--pine); border-color: var(--pine-border); background: var(--pine-bg); }
+    .wave-stat-pill.ochre { color: var(--ochre); border-color: var(--ochre-border); background: var(--ochre-bg); }
+    .wave-stat-pill.crimson { color: var(--crimson); border-color: var(--crimson-border); background: var(--crimson-bg); }
+    .index-preview-multi {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
 
     .attempt-panel {
       padding: 18px 22px;
@@ -657,13 +749,13 @@
     <header class="masthead">
       <div class="masthead-meta">
         <span><i class="dot"></i>NJUST · FINAL PRACTICE WORKBOOK · 2026</span>
-        <span id="last-updated">UPDATED · 2026-12-04 · 18 ITEMS</span>
+        <span id="last-updated">UPDATED · 2026-12-08</span>
       </div>
 
       <div class="masthead-main">
         <div class="title-group">
           <h1>期末刷题册</h1>
-          <p class="subtitle">点击任意题目进入宽屏精读页 · 对照我的作答与标准做法 · 支持键盘 ← / → 切题、Esc 返回</p>
+          <p class="subtitle">按波次目录一览全貌 · 点进任意一波直接按第 1 题、第 2 题…整波连读 · 支持键盘 ← / → 切波、Esc 返回</p>
         </div>
 
         <div class="stats-strip">
@@ -709,11 +801,6 @@
         <div class="rail-section">
           <div class="rail-title">Chapter / 章节</div>
           <ul class="filter-list" id="chapter-list"></ul>
-        </div>
-
-        <div class="rail-section">
-          <div class="rail-title">Wave / 刷题波次</div>
-          <ul class="filter-list" id="wave-list"></ul>
         </div>
 
         <div class="rail-section">
@@ -1819,11 +1906,10 @@
     const state = {
       subject: 'em',
       chapter: 'all',
-      wave: 'all',
       status: 'all',
       blindMode: false,
       search: '',
-      activeId: null,
+      activeWave: null,
       revealed: new Set()
     };
 
@@ -1834,7 +1920,6 @@
       return RECORDS.filter(r => {
         if (r.subject !== state.subject) return false;
         if (state.chapter !== 'all' && r.chapter !== state.chapter) return false;
-        if (state.wave !== 'all' && r.wave !== state.wave) return false;
         if (state.status === 'correct' && r.status !== 'correct') return false;
         if (state.status === 'need-fix' && r.status === 'correct') return false;
         if (q) {
@@ -1845,12 +1930,36 @@
       });
     }
 
+    function getWaveGroups() {
+      const filtered = getFilteredRecords();
+      const map = new Map();
+      filtered.forEach(r => {
+        if (!map.has(r.wave)) {
+          map.set(r.wave, { wave: r.wave, chapters: [], items: [] });
+        }
+        const g = map.get(r.wave);
+        g.items.push(r);
+        if (!g.chapters.includes(r.chapter)) g.chapters.push(r.chapter);
+      });
+      return [...map.values()].map(g => {
+        const correct = g.items.filter(x => x.status === 'correct').length;
+        const partial = g.items.filter(x => x.status === 'partial').length;
+        const wrong = g.items.filter(x => x.status === 'wrong' || x.status === 'blank').length;
+        const leadStatus = wrong > 0 ? 'wrong' : (partial > 0 ? 'partial' : 'correct');
+        return { ...g, correct, partial, wrong, leadStatus };
+      });
+    }
+
     function updateStats() {
       const subj = RECORDS.filter(r => r.subject === state.subject);
+      const waveCount = new Set(subj.map(r => r.wave)).size;
       document.getElementById('stat-total').textContent = pad2(subj.length);
       document.getElementById('stat-correct').textContent = pad2(subj.filter(r => r.status === 'correct').length);
       document.getElementById('stat-partial').textContent = pad2(subj.filter(r => r.status === 'partial').length);
       document.getElementById('stat-wrong').textContent = pad2(subj.filter(r => r.status === 'wrong' || r.status === 'blank').length);
+
+      const upd = document.getElementById('last-updated');
+      if (upd) upd.textContent = `UPDATED · 2026-12-08 · ${waveCount} WAVES · ${subj.length} ITEMS`;
 
       ['em', 'dsp', 'comm'].forEach(s => {
         const el = document.querySelector(`[data-count="${s}"]`);
@@ -1879,31 +1988,7 @@
       chList.querySelectorAll('.filter-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.chapter = btn.dataset.chapter;
-          state.wave = 'all';
-          render();
-        });
-      });
-
-      const scoped = state.chapter === 'all' ? subj : subj.filter(r => r.chapter === state.chapter);
-      const waves = [...new Set(scoped.map(r => r.wave))];
-      const wList = document.getElementById('wave-list');
-
-      const wItems = [
-        { key: 'all', label: '全部波次', count: scoped.length },
-        ...waves.map(w => ({ key: w, label: w, count: scoped.filter(r => r.wave === w).length }))
-      ];
-
-      wList.innerHTML = wItems.map(it => `
-        <li>
-          <button class="filter-btn ${state.wave === it.key ? 'active' : ''}" data-wave="${it.key}">
-            <span>${it.label}</span><span class="num">${it.count}</span>
-          </button>
-        </li>
-      `).join('');
-
-      wList.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.wave = btn.dataset.wave;
+          state.activeWave = null;
           render();
         });
       });
@@ -1939,50 +2024,48 @@
 
     function renderListView() {
       const feed = document.getElementById('feed');
-      const filtered = getFilteredRecords();
+      const groups = getWaveGroups();
 
-      if (filtered.length === 0) {
+      if (groups.length === 0) {
         feed.innerHTML = `
           <div class="empty-state">
-            <h2>当前筛选条件下暂无刷题记录</h2>
-            <p>切换科目、波次或状态筛选即可查看已归档的刷题记录。</p>
+            <h2>当前筛选条件下暂无刷题波次</h2>
+            <p>切换科目、章节、状态或清空关键词即可查看全部波次。</p>
           </div>
         `;
         return;
       }
 
-      let lastWave = '';
-      let html = '';
+      feed.innerHTML = groups.map((g, idx) => {
+        const summary = g.items.map((r, i) => `${i + 1}. ${r.title}`).join('　·　');
+        const pills = [
+          g.correct > 0 ? `<span class="wave-stat-pill pine">对 ${g.correct}</span>` : '',
+          g.partial > 0 ? `<span class="wave-stat-pill ochre">部分 ${g.partial}</span>` : '',
+          g.wrong > 0 ? `<span class="wave-stat-pill crimson">错/空 ${g.wrong}</span>` : ''
+        ].filter(Boolean).join('');
 
-      filtered.forEach((r, idx) => {
-        if (r.wave !== lastWave) {
-          html += `<div class="wave-divider"><span>${r.wave}</span></div>`;
-          lastWave = r.wave;
-        }
-        html += `
-          <article class="index-row status-${r.status}" data-open="${r.id}">
+        return `
+          <article class="index-row status-${g.leadStatus}" data-open-wave="${g.wave.replace(/"/g, '&quot;')}">
             <div class="index-num">${pad2(idx + 1)}</div>
             <div class="index-main">
               <div class="index-meta">
-                <span>${r.chapter}</span>
-                <span class="tag-type">${r.type}</span>
+                <span>${g.chapters.join(' / ')}</span>
+                <span class="tag-type">共 ${g.items.length} 题</span>
               </div>
-              <div class="index-title">${r.title}</div>
-              <div class="index-preview">${r.preview || ''}</div>
+              <div class="index-title">${g.wave}</div>
+              <div class="index-preview-multi">${summary}</div>
             </div>
             <div class="index-right">
-              <span class="status-badge ${r.status}">${STATUS_TEXT[r.status]}</span>
-              <span class="open-hint">查看解析 →</span>
+              <div class="wave-stat-pills">${pills}</div>
+              <span class="open-hint">进入整波 →</span>
             </div>
           </article>
         `;
-      });
+      }).join('');
 
-      feed.innerHTML = html;
-
-      feed.querySelectorAll('[data-open]').forEach(row => {
+      feed.querySelectorAll('[data-open-wave]').forEach(row => {
         row.addEventListener('click', () => {
-          state.activeId = row.dataset.open;
+          state.activeWave = row.dataset.openWave;
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
@@ -1991,95 +2074,133 @@
 
     function renderDetailView() {
       const container = document.getElementById('detail-view');
-      const filtered = getFilteredRecords();
-      const idx = filtered.findIndex(r => r.id === state.activeId);
+      const groups = getWaveGroups();
+      const wIdx = groups.findIndex(g => g.wave === state.activeWave);
 
-      if (idx === -1) {
-        state.activeId = null;
+      if (wIdx === -1) {
+        state.activeWave = null;
         render();
         return;
       }
 
-      const r = filtered[idx];
-      const prevRec = idx > 0 ? filtered[idx - 1] : null;
-      const nextRec = idx < filtered.length - 1 ? filtered[idx + 1] : null;
-      const hideSol = state.blindMode && !state.revealed.has(r.id);
+      const g = groups[wIdx];
+      const prevWave = wIdx > 0 ? groups[wIdx - 1] : null;
+      const nextWave = wIdx < groups.length - 1 ? groups[wIdx + 1] : null;
+      const allRevealed = g.items.every(r => state.revealed.has(r.id));
+
+      const jumpPills = g.items.map((r, i) => `
+        <a class="jump-pill status-${r.status}" href="#q-${r.id}">第 ${i + 1} 题 · ${r.type}</a>
+      `).join('');
+
+      const pills = [
+        g.correct > 0 ? `<span class="wave-stat-pill pine">完全做对 ${g.correct}</span>` : '',
+        g.partial > 0 ? `<span class="wave-stat-pill ochre">部分正确 ${g.partial}</span>` : '',
+        g.wrong > 0 ? `<span class="wave-stat-pill crimson">做错 / 未做 ${g.wrong}</span>` : ''
+      ].filter(Boolean).join('');
+
+      const cardsHtml = g.items.map((r, i) => {
+        const hideSol = state.blindMode && !state.revealed.has(r.id);
+        return `
+          <article class="detail-sheet status-${r.status}" id="q-${r.id}">
+            <div class="detail-head">
+              <div class="detail-meta">
+                <span class="q-order-badge">第 ${i + 1} 题</span>
+                <span>/</span>
+                <span>${r.chapter}</span>
+                <span class="tag-type">${r.type}</span>
+              </div>
+              <span class="status-badge ${r.status}">${STATUS_TEXT[r.status]}</span>
+            </div>
+
+            <h2 class="detail-title">${r.title}</h2>
+
+            <div class="detail-section">
+              <span class="block-label">Problem / 原题</span>
+              <div class="stem-box">${r.stem}</div>
+            </div>
+
+            <div class="detail-section">
+              <span class="block-label">My Attempt / 我的作答</span>
+              <div class="attempt-panel">
+                ${r.myAttempt}
+                ${r.attemptNote ? `<div class="attempt-note">${r.attemptNote}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="detail-section">
+              <span class="block-label">Standard Method / 正确做法</span>
+              ${
+                hideSol
+                  ? `<button class="solution-hidden-btn" data-reveal-id="${r.id}">点击展开第 ${i + 1} 题正确做法（二刷自测中）</button>`
+                  : `<div class="solution-panel">${r.solution}</div>`
+              }
+            </div>
+          </article>
+        `;
+      }).join('');
 
       container.innerHTML = `
         <div class="detail-topbar">
-          <button class="btn-ghost" id="btn-back">← 返回刷题列表</button>
+          <button class="btn-ghost" id="btn-back">← 返回波次列表</button>
           <div class="detail-nav-group">
-            <span class="detail-pos">NO. ${pad2(idx + 1)} / ${pad2(filtered.length)}</span>
-            <button class="btn-ghost" id="btn-prev" ${prevRec ? '' : 'disabled'}>← 上一题</button>
-            <button class="btn-ghost" id="btn-next" ${nextRec ? '' : 'disabled'}>下一题 →</button>
+            ${state.blindMode ? `<button class="btn-ghost" id="btn-toggle-wave-sol">${allRevealed ? '本波全部遮住' : '本波全部展开'}</button>` : ''}
+            <span class="detail-pos">WAVE ${pad2(wIdx + 1)} / ${pad2(groups.length)}</span>
+            <button class="btn-ghost" id="btn-prev" ${prevWave ? '' : 'disabled'}>← 上一波</button>
+            <button class="btn-ghost" id="btn-next" ${nextWave ? '' : 'disabled'}>下一波 →</button>
           </div>
         </div>
 
-        <article class="detail-sheet status-${r.status}">
-          <div class="detail-head">
-            <div class="detail-meta">
-              <span>${r.wave}</span>
-              <span>/</span>
-              <span>${r.chapter}</span>
-              <span class="tag-type">${r.type}</span>
-            </div>
-            <span class="status-badge ${r.status}">${STATUS_TEXT[r.status]}</span>
+        <section class="wave-header-card">
+          <div class="wave-header-top">
+            <span>${g.chapters.join(' · ')} · 共 ${g.items.length} 题</span>
+            <div class="wave-stat-pills">${pills}</div>
           </div>
+          <h2 class="wave-header-title">${g.wave}</h2>
+          <div class="wave-jump-bar">${jumpPills}</div>
+        </section>
 
-          <h2 class="detail-title">${r.title}</h2>
-
-          <div class="detail-section">
-            <span class="block-label">Problem / 原题</span>
-            <div class="stem-box">${r.stem}</div>
-          </div>
-
-          <div class="detail-section">
-            <span class="block-label">My Attempt / 我的作答</span>
-            <div class="attempt-panel">
-              ${r.myAttempt}
-              ${r.attemptNote ? `<div class="attempt-note">${r.attemptNote}</div>` : ''}
-            </div>
-          </div>
-
-          <div class="detail-section">
-            <span class="block-label">Standard Method / 正确做法</span>
-            ${
-              hideSol
-                ? `<button class="solution-hidden-btn" id="btn-reveal-detail">点击展开正确做法（二刷自测中）</button>`
-                : `<div class="solution-panel">${r.solution}</div>`
-            }
-          </div>
-        </article>
+        <div class="wave-questions-stack">${cardsHtml}</div>
       `;
 
       document.getElementById('btn-back').addEventListener('click', () => {
-        state.activeId = null;
+        state.activeWave = null;
         render();
       });
 
-      if (prevRec) {
+      if (prevWave) {
         document.getElementById('btn-prev').addEventListener('click', () => {
-          state.activeId = prevRec.id;
+          state.activeWave = prevWave.wave;
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
 
-      if (nextRec) {
+      if (nextWave) {
         document.getElementById('btn-next').addEventListener('click', () => {
-          state.activeId = nextRec.id;
+          state.activeWave = nextWave.wave;
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
 
-      const revBtn = document.getElementById('btn-reveal-detail');
-      if (revBtn) {
-        revBtn.addEventListener('click', () => {
-          state.revealed.add(r.id);
+      const waveToggleBtn = document.getElementById('btn-toggle-wave-sol');
+      if (waveToggleBtn) {
+        waveToggleBtn.addEventListener('click', () => {
+          if (allRevealed) {
+            g.items.forEach(r => state.revealed.delete(r.id));
+          } else {
+            g.items.forEach(r => state.revealed.add(r.id));
+          }
           renderDetailView();
         });
       }
+
+      container.querySelectorAll('[data-reveal-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.revealed.add(btn.dataset.revealId);
+          renderDetailView();
+        });
+      });
 
       renderMathSafe(container);
     }
@@ -2091,7 +2212,7 @@
       const listView = document.getElementById('list-view');
       const detailView = document.getElementById('detail-view');
 
-      if (state.activeId) {
+      if (state.activeWave) {
         listView.classList.add('hidden');
         detailView.classList.remove('hidden');
         renderDetailView();
@@ -2113,8 +2234,7 @@
         tab.classList.add('active');
         state.subject = tab.dataset.subject;
         state.chapter = 'all';
-        state.wave = 'all';
-        state.activeId = null;
+        state.activeWave = null;
         render();
       });
     });
@@ -2134,13 +2254,14 @@
 
     document.getElementById('search-input').addEventListener('input', e => {
       state.search = e.target.value;
-      renderListView();
+      if (state.activeWave) renderDetailView();
+      else renderListView();
     });
 
     document.addEventListener('keydown', e => {
-      if (!state.activeId) return;
+      if (!state.activeWave) return;
       if (e.key === 'Escape') {
-        state.activeId = null;
+        state.activeWave = null;
         render();
       } else if (e.key === 'ArrowLeft') {
         const btn = document.getElementById('btn-prev');
@@ -2152,7 +2273,7 @@
     });
 
     window.addEventListener('resize', () => {
-      if (state.activeId) fitDisplayMath(document.getElementById('detail-view'));
+      if (state.activeWave) fitDisplayMath(document.getElementById('detail-view'));
     });
 
     window.addEventListener('load', render);
