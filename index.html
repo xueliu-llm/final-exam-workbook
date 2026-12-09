@@ -474,6 +474,17 @@
       flex-wrap: wrap;
     }
 
+    .detail-bottombar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 20px;
+      margin-top: 28px;
+      border-top: 1px solid var(--rule);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
     .detail-nav-group {
       display: flex;
       align-items: center;
@@ -738,7 +749,7 @@
     @media print {
       body { background: #ffffff; background-image: none; }
       .container { max-width: 100%; padding: 0; }
-      .rail, .btn-ghost, .detail-topbar { display: none !important; }
+      .rail, .btn-ghost, .detail-topbar, .detail-bottombar { display: none !important; }
       .detail-view { max-width: 100%; }
       .detail-sheet { border: 1px solid #bbb; padding: 20px; }
     }
@@ -2160,27 +2171,49 @@
         </section>
 
         <div class="wave-questions-stack">${cardsHtml}</div>
+
+        <div class="detail-bottombar">
+          <div class="detail-nav-group">
+            <button class="btn-ghost" id="btn-back-bottom">← 返回波次列表</button>
+            <button class="btn-ghost" id="btn-top-bottom">↑ 回到顶部</button>
+          </div>
+          <div class="detail-nav-group">
+            <span class="detail-pos">WAVE ${pad2(wIdx + 1)} / ${pad2(groups.length)}</span>
+            <button class="btn-ghost" id="btn-prev-bottom" ${prevWave ? '' : 'disabled'}>← 上一波</button>
+            <button class="btn-ghost" id="btn-next-bottom" ${nextWave ? '' : 'disabled'}>下一波 →</button>
+          </div>
+        </div>
       `;
 
-      document.getElementById('btn-back').addEventListener('click', () => {
+      const goBack = () => {
         state.activeWave = null;
         render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      document.getElementById('btn-back').addEventListener('click', goBack);
+      document.getElementById('btn-back-bottom').addEventListener('click', goBack);
+      document.getElementById('btn-top-bottom').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
 
       if (prevWave) {
-        document.getElementById('btn-prev').addEventListener('click', () => {
+        const goPrev = () => {
           state.activeWave = prevWave.wave;
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        };
+        document.getElementById('btn-prev').addEventListener('click', goPrev);
+        document.getElementById('btn-prev-bottom').addEventListener('click', goPrev);
       }
 
       if (nextWave) {
-        document.getElementById('btn-next').addEventListener('click', () => {
+        const goNext = () => {
           state.activeWave = nextWave.wave;
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        };
+        document.getElementById('btn-next').addEventListener('click', goNext);
+        document.getElementById('btn-next-bottom').addEventListener('click', goNext);
       }
 
       const waveToggleBtn = document.getElementById('btn-toggle-wave-sol');
